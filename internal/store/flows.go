@@ -1,10 +1,14 @@
 package store
 
-import "context"
+import (
+	"context"
+	"strings"
+)
 
 // FlowRow is traffic of one (user, client IP, site, outbound), either for
 // one hour (when added) or summed over a range (when read).
 type FlowRow struct {
+	UserID   int64  // stable identity captured when attributed; 0 = unknown
 	Hour     string // 'YYYY-MM-DD HH'; empty in summed rows
 	User     string
 	IP       string
@@ -23,6 +27,18 @@ func (s *Store) AddFlows(ctx context.Context, rows []FlowRow) error {
 	return s.Transaction(ctx, func(ctx context.Context) error {
 		tx := s.executor(ctx)
 		for _, r := range rows {
+			if r.UserID > 0 && r.Site != "" && (r.Up > 0 || r.Down > 0 || r.Conns > 0) {
+				day, _, _ := strings.Cut(r.Hour, " ")
+				// A user may have been deleted while this delta was buffered.
+				if _, err := tx.ExecContext(ctx, `
+				INSERT INTO user_sites_daily(user_id, day, site, up, down, conns)
+				SELECT id, ?, ?, ?, ?, ? FROM users WHERE id = ?
+				ON CONFLICT(user_id, day, site) DO UPDATE SET
+				up = up + excluded.up, down = down + excluded.down, conns = conns + excluded.conns`,
+					day, r.Site, r.Up, r.Down, r.Conns, r.UserID); err != nil {
+					return err
+				}
+			}
 			if _, err := tx.ExecContext(ctx, `
 			INSERT INTO traffic_flows (hour, user, ip, site, outbound, up, down, conns) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT (hour, user, ip, site, outbound) DO UPDATE SET
@@ -64,12 +80,25 @@ func (s *Store) FlowsSpan(ctx context.Context) (string, error) {
 
 // PruneFlows deletes hours before cutoff ('YYYY-MM-DD HH').
 func (s *Store) PruneFlows(ctx context.Context, cutoff string) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM traffic_flows WHERE hour < ?`, cutoff)
-	return err
+	return s.Transaction(ctx, func(ctx context.Context) error {
+		tx := s.executor(ctx)
+		if _, err := tx.ExecContext(ctx, `DELETE FROM traffic_flows WHERE hour < ?`, cutoff); err != nil {
+			return err
+		}
+		day, _, _ := strings.Cut(cutoff, " ")
+		_, err := tx.ExecContext(ctx, `DELETE FROM user_sites_daily WHERE day < ?`, day)
+		return err
+	})
 }
 
 // ClearFlows deletes all flow data.
 func (s *Store) ClearFlows(ctx context.Context) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM traffic_flows`)
-	return err
+	return s.Transaction(ctx, func(ctx context.Context) error {
+		tx := s.executor(ctx)
+		if _, err := tx.ExecContext(ctx, `DELETE FROM traffic_flows`); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `DELETE FROM user_sites_daily`)
+		return err
+	})
 }

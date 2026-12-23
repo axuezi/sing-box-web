@@ -131,3 +131,29 @@ func TestRecorder(t *testing.T) {
 		t.Errorf("counted a connection open before re-enabling: %+v", rows)
 	}
 }
+
+func TestRecorderDailySitesUseStableID(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, filepath.Join(t.TempDir(), "db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	u := &store.User{Name: "sample-user", SubToken: "sample-token", Enabled: true, Inbounds: []string{"in"}, ResetDay: 1}
+	if err := st.SaveUsers(ctx, []*store.User{u}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetSetting(ctx, SettingKey, "1"); err != nil {
+		t.Fatal(err)
+	}
+	r := &Recorder{Store: st}
+	now := time.Now()
+	r.Observe(snap(), now)
+	r.Observe(snap(mk("new", "192.0.2.1", "www.example.com", 5, 10)), now.Add(time.Second))
+	r.Observe(snap(mk("new", "192.0.2.1", "www.example.com", 10, 30)), now.Add(2*time.Second))
+	r.Flush(ctx)
+	rows, err := st.UserDailySites(ctx, u.ID, now.Format(time.DateOnly), now.Add(time.Hour).Format(time.DateOnly), false)
+	if err != nil || len(rows) != 1 || rows[0].Conns != 1 || rows[0].Up != 10 || rows[0].Down != 30 || rows[0].Site != "example.com" {
+		t.Fatalf("daily sites: %+v %v", rows, err)
+	}
+}

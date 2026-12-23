@@ -39,6 +39,7 @@ const (
 )
 
 type conn struct {
+	userID     int64
 	first      time.Time
 	up, down   int64 // counted so far
 	seenUp     int64 // counters at the last poll
@@ -50,7 +51,10 @@ type conn struct {
 	counted    bool // the connection itself was counted once
 }
 
-type key struct{ hour, user, ip, site, outbound string }
+type key struct {
+	hour, user, ip, site, outbound string
+	userID                         int64
+}
 
 // Recorder turns connection snapshots into flow rows. Feed it every
 // snapshot with Observe and call Run to write rows out.
@@ -64,6 +68,7 @@ type Recorder struct {
 	enabled   bool
 	checkedAt time.Time
 	byTag     map[string][]string
+	ids       map[string]int64
 	usersAt   time.Time
 	primed    bool
 	conns     map[string]*conn
@@ -96,8 +101,10 @@ func (r *Recorder) refresh(ctx context.Context, now time.Time) {
 		if users, err := r.Store.ListUsers(ctx); err == nil {
 			r.usersAt = now
 			r.byTag = map[string][]string{}
+			r.ids = map[string]int64{}
 			for _, u := range users {
 				if u.Active() {
+					r.ids[u.Name] = u.ID
 					for _, t := range u.Inbounds {
 						r.byTag[t] = append(r.byTag[t], u.Name)
 					}
@@ -150,6 +157,7 @@ func (r *Recorder) Observe(snap clashapi.Snapshot, now time.Time) {
 			tag := inboundTag(c.Metadata.Type)
 			a := r.Presence.Attribute([]presence.Conn{{Tag: tag, Source: joinHostPort(c.Metadata.SourceIP, c.Metadata.SourcePort)}}, r.byTag)
 			st.user = a.Users[0]
+			st.userID = r.ids[st.user]
 			// The log line naming the user can trail the connection by a
 			// moment; hold its bytes until then rather than file them
 			// under nobody.
@@ -185,10 +193,10 @@ func (r *Recorder) count(hour string, st *conn) {
 	if up == 0 && down == 0 && n == 0 {
 		return
 	}
-	k := key{hour, st.user, st.ip, st.site, st.outbound}
+	k := key{hour, st.user, st.ip, st.site, st.outbound, st.userID}
 	row := r.pending[k]
 	if row == nil {
-		row = &store.FlowRow{Hour: hour, User: st.user, IP: st.ip, Site: st.site, Outbound: st.outbound}
+		row = &store.FlowRow{UserID: st.userID, Hour: hour, User: st.user, IP: st.ip, Site: st.site, Outbound: st.outbound}
 		r.pending[k] = row
 	}
 	row.Up += up
@@ -230,7 +238,7 @@ func (r *Recorder) Flush(ctx context.Context) {
 				r.pending = map[key]*store.FlowRow{}
 			}
 			for _, row := range rows {
-				k := key{row.Hour, row.User, row.IP, row.Site, row.Outbound}
+				k := key{row.Hour, row.User, row.IP, row.Site, row.Outbound, row.UserID}
 				if p := r.pending[k]; p != nil {
 					p.Up, p.Down, p.Conns = p.Up+row.Up, p.Down+row.Down, p.Conns+row.Conns
 				} else {

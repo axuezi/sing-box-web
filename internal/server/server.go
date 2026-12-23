@@ -154,6 +154,7 @@ func (s *Server) routes() http.Handler {
 	mux.Handle("POST /api/users/{id}/renew", s.authed(s.handleRenewUser))
 	mux.Handle("POST /api/users/{id}/reset-usage", s.authed(s.handleResetUsage))
 	mux.Handle("GET /api/users/{id}/client", s.authed(s.handleUserClient))
+	mux.Handle("GET /api/users/{id}/activity", s.authed(s.handleUserActivity))
 
 	mux.Handle("GET /api/access", s.authed(s.handleGetAccess))
 	mux.Handle("POST /api/access/rules", s.authed(s.handleAddAccessRule))

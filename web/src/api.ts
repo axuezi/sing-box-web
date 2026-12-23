@@ -492,3 +492,20 @@ export interface F2BBan {
   since?: string
   until?: string
 }
+
+export interface UserDailyActivity {
+  today: string
+  timezone: string
+  since: string
+  flows_enabled: boolean
+  flows_available: boolean
+  collector_healthy: boolean
+  last_collection: string
+  site_keep_days: number
+  days: {
+    day: string
+    first: string
+    last: string
+    sites: { site: string; up: number; down: number; conns: number }[]
+  }[]
+}

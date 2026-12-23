@@ -134,3 +134,9 @@ make dev-web   # Vite on :5173, proxies /api to :9091
 ## License
 
 [GPL-3.0](LICENSE). sing-box is also GPL-3.0; release images that bundle a sing-box binary link to its source at <https://github.com/SagerNet/sing-box>.
+
+## Daily usage statistics
+
+Open a user’s connection details to view daily first/last activity and the top ten websites, ranked by connection count or total traffic. Times are V2Ray samples with observed traffic (once a minute by default), including background traffic, not actual client start/stop times. Samples crossing midnight belong to the observation date; precise times cannot be recovered across collection gaps.
+
+Website rankings require recording in Traffic → Flows and successful user attribution. Connections are not page views; polling may miss short connections, and destination IPs are shown when domains are unavailable. Activity is retained for 400 days and websites for 31 days. Both precise times and account-ID website rankings accumulate after upgrading to this version; historical data is not backfilled. Dates use the panel’s time zone; set the process environment variable `TZ=Asia/Shanghai` for Beijing time. Deleting a user clears their daily records; clearing flows also clears website rankings.

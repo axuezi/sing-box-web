@@ -63,6 +63,20 @@ func (s *Store) AddTrafficAndSet(ctx context.Context, deltas []TrafficDelta, key
 				}
 			}
 			if d.Kind == "user" {
+				// Only timestamp actual samples, never imported/manual totals.
+				if !d.To.IsZero() && (d.Up > 0 || d.Down > 0) {
+					loc := d.Location
+					if loc == nil {
+						loc = time.Local
+					}
+					if _, err := tx.ExecContext(ctx, `
+					INSERT INTO user_activity_daily(user_id, day, first_at, last_at) VALUES (?, ?, ?, ?)
+					ON CONFLICT(user_id, day) DO UPDATE SET
+					first_at = MIN(first_at, excluded.first_at), last_at = MAX(last_at, excluded.last_at)`,
+						d.Key, d.To.In(loc).Format(time.DateOnly), d.To.Unix(), d.To.Unix()); err != nil {
+						return err
+					}
+				}
 				cycleUp, cycleDown := d.Up, d.Down
 				if !d.To.IsZero() {
 					var start int64
@@ -122,6 +136,9 @@ func (s *Store) Traffic(ctx context.Context, since string) ([]TrafficRow, error)
 
 // PruneTraffic drops days before cutoff and hours before hourCutoff.
 func (s *Store) PruneTraffic(ctx context.Context, cutoff, hourCutoff string) error {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM user_activity_daily WHERE day < ?`, cutoff); err != nil {
+		return err
+	}
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM traffic_daily WHERE day < ?`, cutoff); err != nil {
 		return err
 	}

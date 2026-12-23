@@ -11,6 +11,7 @@ import DailyBars from '../../components/charts/DailyBars.vue'
 import { copyText } from '../../composables/applyFeedback'
 import { useIsMobile } from '../../composables/viewport'
 import QrCode from '../../components/QrCode.vue'
+import DailyActivityTab from './DailyActivityTab.vue'
 
 const props = defineProps<{ show: boolean; user: User | null }>()
 const emit = defineEmits<{ 'update:show': [boolean] }>()
@@ -69,7 +70,7 @@ async function copy(text: string) {
 </script>
 
 <template>
-  <NDrawer :show="show" :width="isMobile ? '100%' : 520" placement="right" @update:show="emit('update:show', $event)">
+  <NDrawer :show="show" :width="isMobile ? '100%' : 720" placement="right" @update:show="emit('update:show', $event)">
     <NDrawerContent :title="user ? `${t('users.connect')} · ${user.name}` : ''" closable>
       <NSpin :show="!info && !error">
         <NAlert v-if="error" type="error">{{ error }}</NAlert>
@@ -125,6 +126,9 @@ async function copy(text: string) {
                 </div>
                 <NText depth="3" class="ua">{{ a.user_agent || '—' }}</NText>
               </div>
+            </NTabPane>
+            <NTabPane name="activity" :tab="t('dailyActivity.title')">
+              <DailyActivityTab v-if="user" :user-id="user.id" />
             </NTabPane>
           </NTabs>
         </template>
