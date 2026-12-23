@@ -2,7 +2,7 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [未发布]
+## [1.0.3] - 2026-12-23
 
 ### 新增
 
@@ -80,7 +80,8 @@
 - 把沙箱端到端测试和截图脚本放进仓库，作为回归测试
 - 发布流程：GHCR 镜像（`.goreleaser.yaml` 目前只出二进制）
 
-[未发布]: https://github.com/axuezi/sing-box-web/compare/v1.0.2...HEAD
+[未发布]: https://github.com/axuezi/sing-box-web/compare/v1.0.3...HEAD
+[1.0.3]: https://github.com/axuezi/sing-box-web/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/axuezi/sing-box-web/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/axuezi/sing-box-web/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/axuezi/sing-box-web/releases/tag/v1.0.0
